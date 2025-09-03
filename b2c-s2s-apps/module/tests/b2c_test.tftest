@@ -1,0 +1,31 @@
+run "b2c_s2s_manifests_shape" {
+  module {
+    source      = "../"
+    tenant_host = "contoso-b2c.b2clogin.com"
+    domains     = ["billing"]
+    app_prefix  = "svc"
+  }
+
+  assert {
+    condition     = output.apps["billing"].application_id_uri == "api://contoso-b2c.b2clogin.com/billing"
+    error_message = "Application ID URI is incorrect"
+  }
+
+  assert {
+    condition     = can(regex("\"Domain.Read\"",  output.apps["billing"].api_manifest_json))
+                    && can(regex("\"Domain.Reader\"", output.apps["billing"].api_manifest_json))
+                    && can(regex("\"Domain.Writer\"", output.apps["billing"].api_manifest_json))
+    error_message = "API manifest must expose scope and roles"
+  }
+
+  assert {
+    condition     = can(regex("\"requiredResourceAccess\"", output.apps["billing"].client_manifest_json))
+                    && can(regex("Domain.Read", output.apps["billing"].client_manifest_json))
+    error_message = "Client manifest must require API scope"
+  }
+
+  assert {
+    condition     = can(regex("\"passwordCredentials\"", output.apps["billing"].client_manifest_json))
+    error_message = "Client manifest should declare a client-credentials placeholder"
+  }
+}

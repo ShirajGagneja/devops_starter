@@ -1,0 +1,40 @@
+run "sns_sqs_wiring_and_policy" {
+  module {
+    source     = "../"
+    topic_name = "events"
+    account_id = "123456789012"
+    domains    = ["billing", "catalog"]
+    region     = "us-east-1"
+  }
+
+  assert {
+    condition     = output.topic_arn == "arn:aws:sns:us-east-1:123456789012:events"
+    error_message = "topic_arn is not composed correctly"
+  }
+
+  assert {
+    condition     = can(regex("arn:aws:sqs:us-east-1:123456789012:events-billing", output.queues["billing"].queue_arn))
+    error_message = "billing queue ARN missing/incorrect"
+  }
+
+  assert {
+    condition     = can(regex("arn:aws:sqs:us-east-1:123456789012:events-catalog-dlq", output.queues["catalog"].dlq_arn))
+    error_message = "catalog DLQ ARN missing/incorrect"
+  }
+
+  assert {
+    condition     = can(regex("\"sqs:SendMessage\"", output.queues["billing"].policy_json))
+    error_message = "queue policy must allow sqs:SendMessage"
+  }
+
+  assert {
+    condition     = can(regex("\"aws:SourceArn\"", output.queues["billing"].policy_json)) &&
+                    can(regex("arn:aws:sns:us-east-1:123456789012:events", output.queues["billing"].policy_json))
+    error_message = "queue policy must restrict to SourceArn = topic"
+  }
+
+  assert {
+    condition     = output.subscriptions["catalog"] == output.queues["catalog"].queue_arn
+    error_message = "subscription endpoint should be the queue ARN"
+  }
+}
