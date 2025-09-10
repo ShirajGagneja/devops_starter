@@ -23,3 +23,37 @@ locals {
 # locals {
 #   # Add your subscriptions mapping here
 # }
+
+resource "aws_sns_topic" "demo" {
+
+  name = var.topic_name
+  region = var.region
+
+}
+
+output "sns_topic_name" {
+    topic = aws_sns_topic.demo.arn
+}
+
+resource "aws_iam_policy" "policy" {
+
+
+  json = "
+  principal
+  effect
+
+  stringlikearn : 
+  "aws_sns_topic.demo.arn"
+  "
+
+}
+
+resource "aws_sqs_queue" "dummy-sqs" {
+
+  for_each = var.domains
+  queue_name = each.value
+  subscription-arn = sns-topic-arn
+  dlq = true
+  dlq-name = {each.value}-dlq
+
+}
